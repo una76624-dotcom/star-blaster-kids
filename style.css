@@ -449,6 +449,32 @@ html, body {
 .lobby-card { width: min(880px, 96vw); }
 .lobby-header { text-align: center; margin-bottom: 16px; }
 
+.lobby-hero-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.lobby-cover-thumb {
+  width: 88px;
+  height: 88px;
+  border-radius: 22px;
+  border: 3px solid #ffd54f;
+  box-shadow: 0 8px 22px rgba(255, 213, 79, 0.35);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.lobby-hero-text {
+  text-align: left;
+}
+
+@media (max-width: 560px) {
+  .lobby-hero-text { text-align: center; }
+}
+
 .title-badge {
   display: inline-block;
   background: linear-gradient(90deg, #ff6b9d, #ff9f43);

@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <!-- 設定網頁編碼為 UTF-8，確保繁體中文正確顯示 -->
+  <meta charset="UTF-8" />
+  <!-- 響應式視窗設定，防止手機與 iPad 雙擊縮放或滑動捲頁 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <!-- 手機／iPad 加入主畫面全螢幕 App 支援（PWA） -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="星際特攻隊" />
+  <meta name="theme-color" content="#161b2e" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <title>星際特攻隊：雙人鑰匙武器大亂鬥</title>
+  <!-- 載入遊戲專屬樣式表 -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- 遊戲主畫布：繪製場地、雙人英雄、怪物、泡泡子彈、刀光與彩虹特效 -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- 遊戲中頂部狀態列（HUD） -->
+  <div id="hudTop" class="hud-top hidden">
+    <!-- 左側：血量條、波次／倒數與場地 -->
+    <div class="hud-group">
+      <div class="stat-pill hp-pill">
+        <span class="pill-icon">❤️</span>
+        <div class="hp-bar-wrap">
+          <div id="hpBarFill" class="hp-bar-fill"></div>
+        </div>
+        <span id="hpText" class="pill-value">100/100</span>
+      </div>
+      <div class="stat-pill lv-pill" title="打怪與比賽可提升等級，解鎖更強武器">
+        <span class="pill-icon">🏅</span>
+        <span id="hudLevel" class="pill-value">Lv.1</span>
+        <div class="xp-bar-wrap">
+          <div id="hudXpFill" class="xp-bar-fill"></div>
+        </div>
+      </div>
+      <div class="stat-pill wave-pill">
+        <span id="waveIcon" class="pill-icon">🌊</span>
+        <span id="waveText" class="pill-value">第 1 波</span>
+      </div>
+      <div class="stat-pill map-pill">
+        <span id="mapBadgeText" class="pill-value">🌳 陽光大草原</span>
+      </div>
+    </div>
+
+    <!-- 中央：雙人對戰專屬計分板（僅雙人比賽時顯示） -->
+    <div id="vsScoreBoard" class="vs-scoreboard hidden">
+      <div class="vs-team p1-team">🟦 藍隊 <strong id="vsP1Score">0</strong></div>
+      <div class="vs-timer" id="vsTimer">90s</div>
+      <div class="vs-team p2-team">🟥 粉隊 <strong id="vsP2Score">0</strong></div>
+    </div>
+
+    <!-- 右側：鑰匙數、分數、觸控切換、音效與商店／暫停 -->
+    <div class="hud-group">
+      <div class="stat-pill key-pill" title="收集鑰匙可以買新武器">
+        <span class="pill-icon">🔑</span>
+        <span id="hudKeys" class="pill-value">0</span>
+      </div>
+      <div id="scorePill" class="stat-pill score-pill">
+        <span class="pill-icon">⭐</span>
+        <span id="hudScore" class="pill-value">0</span>
+      </div>
+      <button id="btnToggleTouch" class="icon-btn" title="開關手機觸控搖桿">📱</button>
+      <button id="btnMusicBox" class="action-pill-btn music-pill-btn" title="播放或暫停 Energy《星期五晚上》">🎵 播星期五晚上</button>
+      <button id="btnSound" class="icon-btn" title="開關音效">🔊</button>
+      <button id="btnOpenShopInGame" class="action-pill-btn shop-mini-btn">🔑 武器店</button>
+      <button id="btnPause" class="icon-btn" title="暫停遊戲">⏸️</button>
+    </div>
+  </div>
+
+  <!-- 魔王專屬大血條（單人打魔王時顯示） -->
+  <div id="bossBarWrap" class="boss-bar-wrap hidden">
+    <div id="bossName" class="boss-name">👑 超級玩具機甲王</div>
+    <div class="boss-hp-bg">
+      <div id="bossHpFill" class="boss-hp-fill"></div>
+    </div>
+  </div>
+
+  <!-- 螢幕中央浮動提示（例如：第 2 波來襲！、3、2、1 開始比賽！） -->
+  <div id="centerBanner" class="center-banner hidden"></div>
+
+  <!-- 遊戲中底部武器切換欄與衝刺條 -->
+  <div id="hudBottom" class="hud-bottom hidden">
+    <button id="slotGun" class="weapon-slot active">
+      <span class="slot-key">1</span>
+      <span id="slotGunIcon" class="slot-icon">🔫</span>
+      <div class="slot-info">
+        <div id="slotGunName" class="slot-name">泡泡水槍</div>
+        <div class="slot-tag">遠程槍類</div>
+      </div>
+    </button>
+
+    <button id="slotMelee" class="weapon-slot">
+      <span class="slot-key">2</span>
+      <span id="slotMeleeIcon" class="slot-icon">🗡️</span>
+      <div class="slot-info">
+        <div id="slotMeleeName" class="slot-name">木頭冒險劍</div>
+        <div class="slot-tag">近戰可劈彈</div>
+      </div>
+    </button>
+
+    <div class="dash-box">
+      <div class="dash-label">⚡ 衝刺閃避（空白鍵）</div>
+      <div class="dash-bar-bg">
+        <div id="dashBarFill" class="dash-bar-fill"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 手機／iPad 專屬虛擬搖桿與觸控大按鈕 ==================== -->
+  <div id="touchControls" class="touch-controls hidden">
+    <!-- 左下角虛擬移動搖桿 -->
+    <div id="joystickZone" class="joystick-zone">
+      <div class="joystick-base">
+        <div id="joystickKnob" class="joystick-knob"></div>
+      </div>
+    </div>
+
+    <!-- 右下角戰鬥按鈕群 -->
+    <div class="touch-action-pad">
+      <div class="touch-sub-row">
+        <button id="btnTouchSwitch" class="touch-circle-btn touch-switch-btn">🔄<br>換槍刀</button>
+        <button id="btnTouchDash" class="touch-circle-btn touch-dash-btn">⚡<br>衝刺</button>
+      </div>
+      <button id="btnTouchFire" class="touch-fire-btn">🎯 攻擊</button>
+    </div>
+  </div>
+
+  <!-- ==================== 1. 首頁大廳面板 ==================== -->
+  <div id="lobbyOverlay" class="overlay">
+    <div class="modal-card lobby-card">
+      <div class="lobby-header">
+        <div class="title-badge">零血腥卡通風 × 支援雙機即時競賽</div>
+        <h1 class="game-title">🌟 星際特攻隊</h1>
+        <p class="game-subtitle">收集金鑰匙 🔑 買酷炫槍與刀，單人闖關或雙機連線搶鑰匙！</p>
+      </div>
+
+      <!-- 玩家資產摘要列 -->
+      <div class="lobby-stats">
+        <div class="lobby-stat-box">
+          <span class="stat-label">冒險等級</span>
+          <span class="stat-num lv-color">🏅 <span id="lobbyLevel">Lv.1</span></span>
+        </div>
+        <div class="lobby-stat-box">
+          <span class="stat-label">擁有鑰匙</span>
+          <span class="stat-num key-color">🔑 <span id="lobbyKeys">0</span></span>
+        </div>
+        <div class="lobby-stat-box">
+          <span class="stat-label">目前配槍</span>
+          <span id="lobbyGun" class="stat-num">🔫 泡泡水槍</span>
+        </div>
+        <div class="lobby-stat-box">
+          <span class="stat-label">目前配刀</span>
+          <span id="lobbyMelee" class="stat-num">🗡️ 木頭冒險劍</span>
+        </div>
+      </div>
+
+      <!-- 場地選擇區（6 大場地） -->
+      <div class="section-header">
+        <h2>🗺️ 選擇冒險場地</h2>
+        <span class="section-hint">點卡片切換戰場（雙人房主決定）</span>
+      </div>
+      <div id="mapGrid" class="map-grid"></div>
+
+      <!-- 操作小提示 -->
+      <div class="controls-bar">
+        <span>📱 <b>手機／iPad</b> 自動開啟虛擬搖桿＋智慧瞄準</span>
+        <span>💻 <b>電腦</b> WASD 移動｜左鍵攻擊｜右鍵換槍刀｜空白鍵衝刺</span>
+      </div>
+
+      <!-- 主要動作按鈕 -->
+      <div class="lobby-actions">
+        <button id="btnStartGame" class="btn-primary">🚀 單人闖關</button>
+        <button id="btnOpenMultiplayer" class="btn-vs">⚔️ 雙人連線比賽</button>
+        <button id="btnLobbyShop" class="btn-secondary">🔑 鑰匙武器店</button>
+        <button id="btnLobbyMusic" class="btn-music">🎵 播放《星期五晚上》</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 2. 雙人連線配對大廳面板 ==================== -->
+  <div id="mpOverlay" class="overlay hidden">
+    <div class="modal-card mp-card">
+      <div class="shop-top">
+        <div>
+          <h2 class="shop-title">⚔️ 雙人即時搶鑰匙大賽</h2>
+          <p class="shop-desc">免開電腦伺服器！兩台手機或兩個 iPad 打開同一個網址，輸入 4 碼房號立刻同場對戰！</p>
+        </div>
+        <button id="btnCloseMp" class="icon-btn" title="返回大廳">✖️</button>
+      </div>
+
+      <!-- 連線狀態提示 -->
+      <div id="mpStatusBanner" class="mp-status-box">
+        📡 準備連線中…
+      </div>
+
+      <!-- 尚未進房：建立房間 或 加入房間 -->
+      <div id="mpEntryView" class="mp-entry-grid">
+        <div class="mp-panel">
+          <div class="mp-panel-icon">🟦</div>
+          <h3>我是 1 號玩家（開房間）</h3>
+          <p>建立一個新房間，把 4 碼房號告訴另一位小朋友！</p>
+          <button id="btnCreateRoom" class="btn-primary" style="max-width:none;width:100%;">🏠 建立比賽房間</button>
+        </div>
+
+        <div class="mp-panel">
+          <div class="mp-panel-icon">🟥</div>
+          <h3>我是 2 號玩家（進房間）</h3>
+          <p>輸入對方的 4 位數房間號碼，馬上進場比賽！</p>
+          <input id="inputRoomCode" class="room-input" type="tel" maxlength="4" placeholder="輸入 4 碼房號" />
+          <button id="btnJoinRoom" class="btn-vs" style="max-width:none;width:100%;">🚀 加入房間開戰</button>
+        </div>
+      </div>
+
+      <!-- 等待對手加入中 -->
+      <div id="mpWaitingView" class="mp-waiting-box hidden">
+        <p class="wait-label">你的比賽房間號碼是：</p>
+        <div id="displayRoomCode" class="big-room-code">----</div>
+        <p class="wait-hint">請另一台手機／iPad 點「雙人連線比賽」並輸入這 4 個數字！</p>
+        <p id="waitMapHint" class="wait-map-hint">🗺️ 本場場地：🌳 陽光大草原</p>
+
+        <!-- 讓對方手機／iPad 快速打開本遊戲平台的掃碼區 -->
+        <div class="share-join-box">
+          <img id="qrJoinImg" class="qr-join-img" alt="掃碼打開遊戲" />
+          <div class="share-join-text">
+            <div class="share-join-title">📱 對方還沒開遊戲？用相機掃描馬上進入！</div>
+            <div id="shareLanUrl" class="share-lan-url">載入網址中…</div>
+            <div class="share-join-tip">（支援 Wi-Fi 與 4G／5G 跨網直連，免開電腦也能隨時比賽！）</div>
+          </div>
+        </div>
+
+        <button id="btnCancelRoom" class="btn-outline" style="margin-top:12px;">取消等待</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 3. 鑰匙武器商店面板 ==================== -->
+  <div id="shopOverlay" class="overlay hidden">
+    <div class="modal-card shop-card">
+      <div class="shop-top">
+        <div>
+          <h2 class="shop-title">🔑 鑰匙武器店</h2>
+          <p class="shop-desc">買到的槍跟刀在單人闖關跟雙人比賽都能直接用！</p>
+        </div>
+        <div class="shop-wallet">
+          <span>目前等級與鑰匙</span>
+          <strong class="wallet-num"><span id="shopLevel" class="lv-color">Lv.1</span> ｜ 🔑 <span id="shopKeys">0</span></strong>
+        </div>
+      </div>
+
+      <div class="shop-tabs">
+        <button id="tabGuns" class="tab-btn active">🔫 酷炫槍類（25 種）</button>
+        <button id="tabMelees" class="tab-btn">⚔️ 神兵刀類（25 種）</button>
+      </div>
+
+      <div id="shopGrid" class="shop-grid"></div>
+
+      <div class="shop-footer">
+        <div class="shop-rule-hint">💡 打怪必掉鑰匙：小怪 +1 🔑｜精英 +2~4 🔑｜大魔王 +10 🔑</div>
+        <button id="btnCloseShop" class="btn-primary">✅ 返回</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 4. 暫停選單面板 ==================== -->
+  <div id="pauseOverlay" class="overlay hidden">
+    <div class="modal-card small-card">
+      <h2 class="modal-title">⏸️ 遊戲暫停中</h2>
+      <p class="modal-sub">休息一下，喝口水再繼續戰鬥！</p>
+      <div class="vertical-actions">
+        <button id="btnResume" class="btn-primary">▶️ 繼續冒險</button>
+        <button id="btnPauseShop" class="btn-secondary">🔑 打開武器店</button>
+        <button id="btnBackLobby" class="btn-outline">🏠 回大廳換場地</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 5. 結算畫面（單人結束／雙人頒獎台） ==================== -->
+  <div id="gameOverOverlay" class="overlay hidden">
+    <div class="modal-card small-card">
+      <div id="gameOverEmoji" class="gameover-emoji">🎉</div>
+      <h2 id="gameOverTitle" class="modal-title">冒險小隊辛苦囉！</h2>
+      <p id="gameOverSubtitle" class="modal-sub">這次表現超棒，鑰匙都幫你存起來了！</p>
+
+      <div class="result-stats">
+        <div class="result-row">
+          <span id="resRow1Label">🌊 闖關波次</span>
+          <strong id="resWave">第 1 波</strong>
+        </div>
+        <div class="result-row">
+          <span id="resRow2Label">⭐ 本場分數</span>
+          <strong id="resScore">0</strong>
+        </div>
+        <div class="result-row">
+          <span>🔑 獲得鑰匙</span>
+          <strong id="resKeys" class="key-color">+0</strong>
+        </div>
+      </div>
+
+      <div class="vertical-actions">
+        <button id="btnRestart" class="btn-primary">🔄 再玩一場！</button>
+        <button id="btnOverShop" class="btn-secondary">🔑 去買新武器</button>
+        <button id="btnOverLobby" class="btn-outline">🗺️ 回大廳換場地</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 背景隱形 YouTube 官方原曲播放器（單一直接播放 Energy《星期五晚上》，不擋遊戲畫面） -->
+  <div id="ytBgHost" class="yt-bg-host" aria-hidden="true">
+    <div id="ytFridayPlayer"></div>
+  </div>
+
+  <!-- 載入 PeerJS 免伺服器點對點雙人連線、YouTube 官方 API、50 把武器庫與遊戲核心 -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <script src="weapons.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
